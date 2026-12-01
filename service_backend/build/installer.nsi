@@ -1,8 +1,13 @@
 !include "MUI2.nsh"
 !include "x64.nsh"
+!ifndef STAGE_DIR
+  !error "STAGE_DIR must point to a prepared build directory."
+!endif
+
 Name "Time-Tip Service"
-OutFile "Time-Tip-Service-Setup.exe"
-InstallDir "C:\Time-Tip-BackEnd"
+OutFile "${STAGE_DIR}\Time-Tip-Service-Setup.exe"
+!define DEFAULT_INSTALL_DIR "C:\Time-Tip-BackEnd"
+InstallDir "${DEFAULT_INSTALL_DIR}"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 ShowInstDetails show
@@ -22,6 +27,12 @@ Function .onInit
     Abort
   ${EndIf}
   SetRegView 64
+  ${If} $INSTDIR == "${DEFAULT_INSTALL_DIR}"
+    ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\TimeTipService" "InstallLocation"
+    ${If} $0 != ""
+      StrCpy $INSTDIR $0
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 Section
   SetShellVarContext all
@@ -29,11 +40,13 @@ Section
   ExecWait '"$INSTDIR\service_core\TimeTipService.exe" stop' $0
   IntCmp $0 0 copy_files install_failed install_failed
 copy_files:
+  ClearErrors
   SetOutPath "$INSTDIR\service_core"
-  File /r "build\dist\TimeTipCore\*.*"
-  File "build\TimeTipService.exe"
+  File /r "${STAGE_DIR}\TimeTipCore\*.*"
+  File "${STAGE_DIR}\TimeTipService.exe"
   SetOutPath "$INSTDIR\backend_web\dist"
-  File /r "..\backend_web\dist\*.*"
+  File /r "${STAGE_DIR}\backend_web\*.*"
+  IfErrors extract_failed
   SetOutPath "$INSTDIR"
   CreateDirectory "$INSTDIR\ProgramData\database"
   CreateDirectory "$INSTDIR\ProgramData\packages\manual"
@@ -64,6 +77,8 @@ shortcuts:
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\TimeTipService" "NoModify" 1
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\TimeTipService" "NoRepair" 1
   Goto installed
+extract_failed:
+  StrCpy $0 "extract"
 install_failed:
   MessageBox MB_ICONSTOP "Installation failed (code $0). Check ProgramData\logs\service.log. Existing configuration and data are preserved."
   SetErrorLevel 1

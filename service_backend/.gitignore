@@ -1,0 +1,4 @@
+/dist/
+/build/.work/
+/backend_web/node_modules/
+/service_core/__pycache__/
