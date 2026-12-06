@@ -10,6 +10,7 @@ import uuid
 from typing import Any, Callable
 
 from app.domain.anime import LOCAL_CATEGORIES, normalize_tags, validate_anime
+from app.domain.anime_organization import assigned_groups, assign_groups
 
 
 IdFactory = Callable[[], str]
@@ -64,6 +65,8 @@ def normalize_anime_records(
         item.setdefault("start_date", current_day.isoformat())
         item.setdefault("end_date", default_end.isoformat())
         item.setdefault("group", "未分组")
+        if "groups" in item:
+            assign_groups(item, assigned_groups(item))
         item.setdefault("air_days", [0])
         item.setdefault("episode_count", 12)
         item.setdefault("progress", 0)

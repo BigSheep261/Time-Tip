@@ -13,7 +13,8 @@ if (-not $PythonExe) {
     $candidates += @(
         "$env:USERPROFILE\miniconda3\envs\timetip\python.exe",
         "$env:USERPROFILE\.conda\envs\timetip\python.exe",
-        "$env:ProgramData\miniconda3\envs\timetip\python.exe"
+        "$env:ProgramData\miniconda3\envs\timetip\python.exe",
+        (Join-Path $work 'conda-envs\timetip\python.exe')
     )
     $PythonExe = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 }

@@ -10,10 +10,9 @@ from PyQt6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPixmap
 from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 
 from app.domain.anime import LOCAL_CATEGORIES, anime_days_text, normalize_tags
-from app.domain.anime_organization import group_name
+from app.domain.anime_organization import assigned_groups
 from app.infrastructure.anime_files import VIDEO_EXTENSIONS
 from app.presentation.anime_dialog import DEFAULT_ANIME_COVER
-from app.presentation.anime_organization import AnimeDragHandle
 
 
 from app.presentation.chrome import make_app_icon
@@ -30,17 +29,10 @@ class AnimeCard(QFrame):
         self.setMinimumHeight(150)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMouseTracking(True)
-        self._drag_start_pos = None
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 12, 16, 12)
         layout.setSpacing(14)
 
-        self.drag_handle = AnimeDragHandle()
-        self.drag_handle.setObjectName("animeCardMeta")
-        self.drag_handle.setFixedWidth(20)
-        self.drag_handle.setToolTip("拖动卡片调整顺序，也可选中后按 Alt + ↑ / ↓")
-        self.drag_handle.setCursor(Qt.CursorShape.OpenHandCursor)
-        layout.addWidget(self.drag_handle)
         cover = QLabel()
         cover.setObjectName("animeCover")
         cover.setFixedSize(84, 116)
@@ -61,8 +53,9 @@ class AnimeCard(QFrame):
         chip.setObjectName("animeCategoryChip")
         chip.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         details.addWidget(chip, 0, Qt.AlignmentFlag.AlignLeft)
-        group_chip = QLabel("分组：" + group_name(item.get("group")))
-        group_chip.setToolTip(group_name(item.get("group")))
+        groups = assigned_groups(item)
+        group_chip = QLabel("分组：" + "、".join(groups))
+        group_chip.setToolTip("\n".join(groups))
         group_chip.setMinimumWidth(0)
         group_chip.setObjectName("animeCategoryChip")
         group_chip.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -117,7 +110,6 @@ class AnimeCard(QFrame):
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def mouseReleaseEvent(self, event):
-        self._drag_start_pos = None
         if event.button() == Qt.MouseButton.LeftButton:
             event.accept()
             return
@@ -125,7 +117,6 @@ class AnimeCard(QFrame):
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
-            self._drag_start_pos = event.position().toPoint()
             list_widget = self._list_widget()
             if list_widget:
                 for index in range(list_widget.count()):
@@ -138,14 +129,6 @@ class AnimeCard(QFrame):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
-        if (self._drag_start_pos is not None and event.buttons() & Qt.MouseButton.LeftButton and
-                (event.position().toPoint() - self._drag_start_pos).manhattanLength() >= QApplication.startDragDistance()):
-            list_widget = self._list_widget()
-            if list_widget and list_widget.dragEnabled():
-                self._drag_start_pos = None
-                list_widget.startDrag(Qt.DropAction.MoveAction)
-                event.accept()
-                return
         if event.position().x() >= self.width() - 120:
             self._set_actions_visible(True)
         elif event.position().x() < self.width() - 145:
@@ -298,6 +281,7 @@ class EpisodeRow(QFrame):
 class AnimeFolderDialog(QDialog):
     """Modal episode browser and progress editor for a local anime folder."""
 
+    playbackStarted = pyqtSignal()
     progressSaved = pyqtSignal(int)
 
     VIDEO_EXTENSIONS = VIDEO_EXTENSIONS
@@ -388,10 +372,12 @@ class AnimeFolderDialog(QDialog):
     def _play_episode_path(self, path, number):
         try:
             os.startfile(path)
-            self.progress.setValue(number)
-            self.feedback.setText("已打开默认播放器。保存进度即可记录当前集数。")
         except OSError as error:
             self.feedback.setText(f"无法打开视频：{error}")
+            return
+        self.progress.setValue(number)
+        self.feedback.setText("已打开默认播放器。保存进度即可记录当前集数。")
+        self.playbackStarted.emit()
 
     def _save_progress(self):
         self.progressSaved.emit(self.progress.value())

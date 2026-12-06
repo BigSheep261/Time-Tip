@@ -70,6 +70,8 @@ class VideoMoveWorker(QThread):
 
 
 class AnimeUploadDialog(QDialog):
+    videosMoved = pyqtSignal()
+
     def __init__(self, item, parent=None):
         super().__init__(parent)
         self.folder = Path(item["folder"]).resolve()
@@ -235,6 +237,8 @@ class AnimeUploadDialog(QDialog):
         failed = self._completed - self._succeeded
         self.feedback.setText(f"移动完成：成功 {self._succeeded} 个，未移动 {failed} 个。" +
                               (" 查看文件行中的原因，处理后可重试。" if failed else "可打开目录查看，或继续添加视频。"))
+        if self._succeeded:
+            self.videosMoved.emit()
 
     def done(self, result):
         if self.busy:

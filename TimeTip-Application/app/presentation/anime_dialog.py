@@ -26,7 +26,7 @@ from PyQt6.QtWidgets import (
 )
 
 from app.domain.anime import CATEGORIES, LOCAL_CATEGORIES, WEEKDAY_NAMES, normalize_tags, progress_number, validate_anime
-from app.domain.anime_organization import anime_groups, group_name
+from app.domain.anime_organization import anime_groups, assigned_groups, group_name
 
 
 DEFAULT_ANIME_COVER = Path(__file__).resolve().parents[2] / "assets" / "anime-default-cover.png"
@@ -253,6 +253,13 @@ class AnimeDialog(QDialog):
         self.group.lineEdit().setMaxLength(80)
         form.addRow("自定义分组", self.group)
 
+        self.additional_groups = QLineEdit("、".join(assigned_groups(self.item)[1:]))
+        self.additional_groups.setAccessibleName("附加分组，多个名称用顿号分隔")
+        self.additional_groups.setPlaceholderText("例如：2023年秋季、2025年冬季（用顿号分隔）")
+        self.additional_groups.setToolTip("同一部番剧可归属多个分组，多季合集可填入各季开播时的季度。")
+        self.additional_groups.setClearButtonEnabled(True)
+        form.addRow("附加分组", self.additional_groups)
+
         existing_tags = normalize_tags(self.item.get("tags", []))
         self.tags = QLineEdit("、".join(existing_tags))
         self.tags.setPlaceholderText("可选：例如 科幻、治愈、收藏（最多 6 个）")
@@ -401,13 +408,18 @@ class AnimeDialog(QDialog):
 
     def values(self):
         local = self.category.currentData() in LOCAL_CATEGORIES
+        import re
+        groups = assigned_groups({"group": self.group.currentText(),
+                                  "groups": re.split(r"[,，、;；\n]+", self.additional_groups.text())})
         return {
+            **{key: value for key, value in self.item.items() if key != "legacy_compat"},
             "id": self.item.get("id", ""),
             "title": self.name.text().strip(),
             "category": self.category.currentData(),
-            "group": group_name(self.group.currentText()),
-            "start_date": self.start_date.date().toString("yyyy-MM-dd") if not local else "",
-            "end_date": self.end_date.date().toString("yyyy-MM-dd") if not local else "",
+            "group": groups[0],
+            "groups": groups,
+            "start_date": self.start_date.date().toString("yyyy-MM-dd") if not local else self.item.get("start_date", ""),
+            "end_date": self.end_date.date().toString("yyyy-MM-dd") if not local else self.item.get("end_date", ""),
             "air_days": [self.weekday.currentData()] if not local else [],
             "episode_count": self.episodes.value(),
             "progress": self.progress.value(),

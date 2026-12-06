@@ -1,175 +1,13 @@
-"""Native card reordering and a custom-group editor."""
+"""Custom-group editor for the anime reminder list."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QMimeData, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QDrag, QPainter, QPen
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
+    QListWidget, QListWidgetItem, QPushButton, QVBoxLayout,
 )
 
-from app.domain.anime_organization import UNGROUPED, anime_groups, group_name
-
-
-class AnimeDragHandle(QWidget):
-    """Paint grip dots without depending on a font's symbol coverage."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(20, 36)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(self.palette().text())
-        painter.setOpacity(0.5)
-        for x in (5, 12):
-            for y in (9, 16, 23):
-                painter.drawEllipse(x, y, 3, 3)
-        painter.end()
-
-
-class AnimeListWidget(QListWidget):
-    """Move records explicitly: Qt's item-widget drop handling varies by version."""
-
-    orderRequested = pyqtSignal(list)
-    MIME_TYPE = "application/x-timetip-anime"
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setObjectName("animeListPanel")
-        self._drop_row = None
-        self._drag_position = None
-        self._scroll_timer = QTimer(self)
-        self._scroll_timer.setInterval(40)
-        self._scroll_timer.timeout.connect(self._scroll_drag)
-        self.setAutoScroll(False)
-        self.setAutoScrollMargin(40)
-        self.setDragDropOverwriteMode(False)
-        self.setAccessibleName("番剧卡片列表")
-
-    def ids(self):
-        return [self.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.count())]
-
-    def startDrag(self, supported_actions):
-        item = self.currentItem()
-        if not self.dragEnabled() or item is None:
-            return
-        mime = QMimeData()
-        mime.setData(self.MIME_TYPE, str(item.data(Qt.ItemDataRole.UserRole)).encode("utf-8"))
-        drag = QDrag(self)
-        drag.setMimeData(mime)
-        card = self.itemWidget(item)
-        if card:
-            drag.setPixmap(card.grab().scaledToWidth(min(360, card.width()), Qt.TransformationMode.SmoothTransformation))
-        drag.exec(Qt.DropAction.MoveAction)
-        drag.deleteLater()
-        self._scroll_timer.stop()
-        self._drag_position = None
-        self._drop_row = None
-        self.viewport().update()
-
-    def _can_drop(self, event):
-        return (self.dragEnabled() and event.source() is self
-                and event.mimeData().hasFormat(self.MIME_TYPE))
-
-    def dragEnterEvent(self, event):
-        if self._can_drop(event):
-            event.setDropAction(Qt.DropAction.MoveAction)
-            event.accept()
-        else:
-            event.ignore()
-
-    def _insertion_row(self, position):
-        item = self.itemAt(position)
-        if item:
-            return self.row(item) + int(position.y() >= self.visualItemRect(item).center().y())
-        for row in range(self.count()):
-            if position.y() < self.visualItemRect(self.item(row)).center().y():
-                return row
-        return self.count()
-
-    def dragMoveEvent(self, event):
-        if not self._can_drop(event):
-            event.ignore()
-            return
-        self._drag_position = event.position().toPoint()
-        self._drop_row = self._insertion_row(self._drag_position)
-        self._scroll_timer.start()
-        event.setDropAction(Qt.DropAction.MoveAction)
-        event.accept()
-        self.viewport().update()
-
-    def _scroll_drag(self):
-        if self._drag_position is None or not self.dragEnabled():
-            self._scroll_timer.stop()
-            return
-        y = self._drag_position.y()
-        delta = -20 if y < 40 else 20 if y > self.viewport().height() - 40 else 0
-        if delta:
-            bar = self.verticalScrollBar()
-            bar.setValue(bar.value() + delta)
-            self._drop_row = self._insertion_row(self._drag_position)
-            self.viewport().update()
-
-    def dragLeaveEvent(self, event):
-        self._scroll_timer.stop()
-        self._drag_position = None
-        self._drop_row = None
-        super().dragLeaveEvent(event)
-        self.viewport().update()
-
-    def dropEvent(self, event):
-        self._scroll_timer.stop()
-        self._drag_position = None
-        if not self._can_drop(event):
-            event.ignore()
-            return
-        item_id = bytes(event.mimeData().data(self.MIME_TYPE)).decode("utf-8")
-        ids = self.ids()
-        if item_id not in ids:
-            event.ignore()
-            return
-        target = self._insertion_row(event.position().toPoint())
-        source = ids.index(item_id)
-        ids.pop(source)
-        ids.insert(target - int(source < target), item_id)
-        self._drop_row = None
-        event.setDropAction(Qt.DropAction.MoveAction)
-        event.accept()
-        self.viewport().update()
-        if ids != self.ids():
-            self.orderRequested.emit(ids)
-
-    def move_current(self, offset):
-        source = self.currentRow()
-        target = source + offset
-        if not self.dragEnabled() or source < 0 or not 0 <= target < self.count():
-            return
-        ids = self.ids()
-        ids.insert(target, ids.pop(source))
-        self.orderRequested.emit(ids)
-
-    def keyPressEvent(self, event):
-        if event.modifiers() == Qt.KeyboardModifier.AltModifier and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
-            self.move_current(-1 if event.key() == Qt.Key.Key_Up else 1)
-            event.accept()
-            return
-        super().keyPressEvent(event)
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        if self._drop_row is None or not self.count():
-            return
-        row = min(self._drop_row, self.count() - 1)
-        rect = self.visualItemRect(self.item(row))
-        y = rect.top() - 3 if self._drop_row < self.count() else rect.bottom() + 3
-        painter = QPainter(self.viewport())
-        painter.setPen(QPen(self.palette().highlight().color(), 3))
-        painter.drawLine(rect.left(), y, rect.right(), y)
-        painter.end()
+from app.domain.anime_organization import UNGROUPED, anime_groups, assigned_groups, assign_groups
 
 
 class AnimeGroupsDialog(QDialog):
@@ -186,7 +24,7 @@ class AnimeGroupsDialog(QDialog):
         outer.setContentsMargins(22, 20, 22, 20)
         outer.setSpacing(12)
         outer.addWidget(QLabel("自定义分组", objectName="animeDialogTitle"))
-        hint = QLabel("新建分组后，可在番剧编辑窗口中选择。\n删除分组会将其中番剧移至“未分组”，番剧本身会保留。", objectName="animeDialogHint")
+        hint = QLabel("一部番剧可加入多个分组，在编辑窗口中设置。\n删除分组仅移除该归属；没有其他分组时才归入“未分组”。", objectName="animeDialogHint")
         hint.setWordWrap(True)
         outer.addWidget(hint)
         self.list = QListWidget(objectName="cleanList")
@@ -229,7 +67,7 @@ class AnimeGroupsDialog(QDialog):
     def _refresh(self, selected=None):
         self.list.clear()
         for name in self.groups:
-            count = sum(group_name(item.get("group")) == name for item in self.items)
+            count = sum(name in assigned_groups(item) for item in self.items)
             row = QListWidgetItem(f"{name}  ·  {count} 部")
             row.setData(Qt.ItemDataRole.UserRole, name)
             self.list.addItem(row)
@@ -271,8 +109,8 @@ class AnimeGroupsDialog(QDialog):
         if name:
             self.groups[self.groups.index(old)] = name
             for item in self.items:
-                if group_name(item.get("group")) == old:
-                    item["group"] = name
+                if old in assigned_groups(item):
+                    assign_groups(item, [name if value == old else value for value in assigned_groups(item)])
             self._refresh(name)
 
     def delete_group(self):
@@ -281,7 +119,7 @@ class AnimeGroupsDialog(QDialog):
             return
         self.groups.remove(old)
         for item in self.items:
-            if group_name(item.get("group")) == old:
-                item["group"] = UNGROUPED
+            if old in assigned_groups(item):
+                assign_groups(item, [value for value in assigned_groups(item) if value != old])
         self._refresh(UNGROUPED)
         self._feedback("分组已从草稿中移除，点击“保存分组”生效。")
