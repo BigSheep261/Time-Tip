@@ -1,16 +1,18 @@
 from pathlib import Path
+import sys
 
 import PyQt6
 from PyInstaller.utils.hooks import collect_submodules
 
 
 project = Path(SPECPATH).parent
+sys.path.insert(0, str(project))
 assets = project / "assets"
 analysis = Analysis(
     [str(project / "timetip.py")],
     pathex=[str(project)],
     datas=[(str(assets / name), "assets") for name in ("timetip.png", "anime-default-cover.png")],
-    hiddenimports=collect_submodules("app.features") + collect_submodules("jmcomic") + ["fitz", "pyzipper"],
+    hiddenimports=collect_submodules("app.modules") + collect_submodules("jmcomic") + ["fitz", "pyzipper"],
     noarchive=False,
 )
 
