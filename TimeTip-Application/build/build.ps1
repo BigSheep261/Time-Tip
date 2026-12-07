@@ -1,4 +1,4 @@
-param([string]$PythonExe)
+param([string]$PythonExe, [switch]$PluginsOnly)
 
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
@@ -23,10 +23,6 @@ if (-not $PythonExe) {
 }
 $PythonExe = (Resolve-Path -LiteralPath $PythonExe).Path
 $pythonRoot = Split-Path -Parent $PythonExe
-$compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
-    throw 'The 64-bit Windows .NET Framework 4.x C# compiler is required.'
-}
 
 $originalPath = $env:PATH
 Push-Location $project
@@ -35,6 +31,16 @@ try {
         $pythonRoot, "$pythonRoot\Library\bin", "$pythonRoot\Scripts",
         "$env:SystemRoot\System32", $env:SystemRoot
     ) -join ';'
+    if ($PluginsOnly) {
+        & $PythonExe -B (Join-Path $PSScriptRoot 'package_plugins.py')
+        if ($LASTEXITCODE -ne 0) { throw 'Plugin packaging failed.' }
+        return
+    }
+
+    $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
+        throw 'The 64-bit Windows .NET Framework 4.x C# compiler is required.'
+    }
     & $PythonExe -c 'from PyQt6 import QtWidgets; import PyInstaller, jmcomic, fitz, pyzipper'
     if ($LASTEXITCODE -ne 0) {
         throw "Missing build dependencies in $PythonExe. Update the environment using environment.yml."
@@ -45,6 +51,8 @@ try {
     $portable = Join-Path $dist 'TimeTip'
     $exe = Join-Path $portable 'TimeTip.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Missing $exe" }
+    & $PythonExe (Join-Path $PSScriptRoot 'package_plugins.py') --output (Join-Path $portable 'plugin')
+    if ($LASTEXITCODE -ne 0) { throw 'Plugin packaging failed.' }
     $payload = Join-Path $work 'TimeTip.zip'
     if (Test-Path -LiteralPath $payload) { Remove-Item -LiteralPath $payload }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -57,6 +65,7 @@ try {
     $setup = Join-Path $dist 'TimeTip-Setup.exe'
     Move-Item -LiteralPath $temporarySetup -Destination $setup -Force
     Write-Host "Created $exe"
+    Write-Host "Created independent module ZIPs in $(Join-Path $portable 'plugin')"
     Write-Host "Created $setup"
 } finally {
     Pop-Location

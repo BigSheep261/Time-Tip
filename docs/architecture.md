@@ -1,6 +1,6 @@
 # Time-Tip 架构
 
-`TimeTip-Application/timetip.py` 启动 Time-Tip 主程序。主程序在 `app/time_tip/`，独立功能在 `app/modules/<模块名>/`。没有功能模块时，主窗口提供「概览」和「设置」两个入口。
+`TimeTip-Application/timetip.py` 启动 Time-Tip 主程序。主程序在 `app/time_tip/`，独立功能的源码在 `app/modules/<模块名>/`，发布时各自生成一个 ZIP。主程序启动时扫描运行目录的 `plugin`，读取包内清单，并按设置中的启用状态导入模块工厂。没有功能模块包时，主窗口提供「概览」和「设置」两个入口。
 
 | 目录 | 主程序职责 | 功能模块职责 |
 | --- | --- | --- |
@@ -20,6 +20,8 @@
 主程序和各模块第一次打开自己的数据库时，从旧版 `data/timetip.sqlite3` 迁移对应的数据。数据库内的标记记录迁移完成状态，防止重启时重复导入。旧库留在原位置。新备份按数据库记录，可导入旧版扁平备份。ZIP 包还携带备份中引用的封面和表情图片。
 
 源代码运行时默认使用当前 Windows 用户的 `AppData/Local/TimeTip/data`，打包版默认使用程序旁的 `data`。可通过 `TIMETIP_DATA_DIR` 指定数据根目录。
+
+打包版从 `TimeTip.exe` 同级的 `plugin` 读取 ZIP，源代码运行时从 `TimeTip-Application/plugin` 读取。模块包文件的名称可更改，包内清单的 ID 决定数据库文件名和设置中的启停状态。
 
 ## 相关文档
 

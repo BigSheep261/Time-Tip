@@ -10,7 +10,6 @@ from app.time_tip.data.store import Store
 from app.time_tip.presentation.window import TimeTipWindow, make_app_icon
 from app.time_tip.presentation.theme import APP_NAME, STYLESHEET
 from app.time_tip.version import APP_VERSION
-from app.time_tip.business.registry import discover_modules
 
 def main(*, feature_specs=None) -> None:
     app = QApplication(sys.argv)
@@ -40,8 +39,7 @@ def main(*, feature_specs=None) -> None:
     store = None
     try:
         store = Store(profile)
-        specs = discover_modules() if feature_specs is None else feature_specs
-        window = TimeTipWindow(store, feature_specs=specs)
+        window = TimeTipWindow(store, feature_specs=feature_specs)
     except (OSError, sqlite3.Error) as error:
         if store is not None:
             store.close()

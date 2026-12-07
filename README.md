@@ -26,7 +26,7 @@ TimeTip 是一个仅供个人使用的 Windows 桌面时间管理工具，使用
 
 ## 功能模块
 
-“设置 → 功能模块”管理时间、日历提醒、番茄钟、备忘录、表情包、看番提醒、塔罗和歌词学习。时间模块包含当前时钟、倒计时和每日工资。停用模块会保留数据并停止对应的后台调度，概览和设置始终可用。
+Time-Tip 启动时扫描与程序及 `data` 同级的 `plugin` 目录。将模块 ZIP 直接放进该目录并重启，就可以在“设置 → 功能模块”启用或停用识别到的模块。停用会保留数据并停止对应后台活动。没有模块包时，界面提供概览和设置。
 
 各功能的入口、功能项、数据库与联动方式见 [功能模块清单](docs/module-catalog.md)。开发接入和生命周期见 [功能模块接入约定](docs/feature-modules.md)。
 
@@ -40,7 +40,7 @@ TimeTip 是一个仅供个人使用的 Windows 桌面时间管理工具，使用
 
 在“设置”中勾选“开机自动启动 TimeTip”即可让程序在当前 Windows 用户登录后自动运行；取消勾选会移除启动项。
 
-JM漫画下载模块默认隐藏。在“设置”点击五次“里模式”按钮后，左侧会出现“JM漫画下载”。安装包已包含下载和 PDF 所需组件，用户无需额外安装。只有运行源码或本地构建时，才需要安装下方开发说明中的依赖。下载和 PDF 打包均在后台线程执行，文件保存在本地数据目录的 `jm_downloads` 中。
+JM 漫画下载模块启用后，在“设置”点击五次“里模式”按钮，左侧会出现“JM漫画下载”。安装包包含下载和 PDF 所需的运行库。下载和 PDF 打包均在后台线程执行，文件保存在本地数据目录的 `jm_downloads` 中。
 
 搜索结果使用固定高度卡片，超长名称自动横向滚动，悬停可查看完整名称。“下载管理”分为下载队列与完成队列，完成记录重启后保留；首次升级会识别原有的本地 PDF 和图片文件夹。点击“打开下载目录”可查看全部下载，每张完成卡片提供“打开文件夹”“打开”“删除”。“打开”使用系统默认程序打开 PDF，图片下载则打开图片文件夹；删除前会确认具体路径，删除 PDF 时保留原始图片，删除图片文件夹时会删除其中全部文件。
 
@@ -97,11 +97,13 @@ conda activate timetip
 双击 `TimeTip-Application\build\build.bat` 即可打包。脚本使用 Miniconda 的 `timetip` 环境。Windows 10/11 64 位的 .NET Framework 4.x 提供编译安装器所用的 C# 编译器。
 
 - `TimeTip-Application\dist\TimeTip-Setup.exe` 安装或升级当前用户的 TimeTip。
-- `TimeTip-Application\dist\TimeTip` 是便携版目录，分发时应连同 `_internal` 一起复制。
+- `TimeTip-Application\dist\TimeTip` 是便携版目录。主程序与 `_internal` 一起分发，`plugin` 中的 ZIP 可以随便携版分发，也可以独立分发。
+- 安装器在新安装或旧版本尚无 `plugin` 目录时放入随包模块。已有 `plugin` 目录的用户可以独立管理其中的 ZIP。
 
 激活 `timetip` 环境后即可直接运行源码。使用 PyCharm 时，可在项目解释器中选用同一环境。
 
 ```powershell
+python TimeTip-Application/build/package_plugins.py
 python TimeTip-Application/timetip.py
 ```
 
@@ -111,7 +113,7 @@ python TimeTip-Application/timetip.py
 python -m unittest discover -s tests -v
 ```
 
-架构回归测试覆盖空模块与全量启动、时间与番茄钟独立启停、JM 隐藏入口、日历与看番联动及卸载、旧库拆分、备份恢复和在线更新请求。更新测试使用本地响应数据。
+架构回归测试覆盖空模块与全量 ZIP 启动、设置启停和状态保存、坏包和重复 ID、日历与看番联动、旧库拆分、备份恢复和在线更新请求。更新测试使用本地响应数据。
 
 ## 开发结构
 

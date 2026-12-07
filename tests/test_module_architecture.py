@@ -6,29 +6,38 @@ import os
 from datetime import date, timedelta
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "TimeTip-Application"))
 
 from PyQt6.QtWidgets import QApplication
 
-from app.time_tip.business.registry import discover_modules
+from app.time_tip.business.registry import discover_modules, runtime_plugin_dir
 from app.time_tip.data.store import Store
 from app.time_tip.http import update_client
 from app.time_tip.presentation.window import TimeTipWindow
-
-MODULES = {spec.id: spec for spec in discover_modules()}
-
 
 class ArchitectureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
         cls.app.setQuitOnLastWindowClosed(False)
+        packages = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(packages.cleanup)
+        cls.plugin_dir = Path(packages.name)
+        packager = Path(__file__).resolve().parents[1] / "TimeTip-Application/build/package_plugins.py"
+        subprocess.run([sys.executable, "-B", str(packager), "--output", packages.name],
+                       check=True, stdout=subprocess.DEVNULL)
+        catalog = discover_modules(cls.plugin_dir)
+        if catalog.errors or len(catalog.specs) != 9:
+            raise AssertionError(catalog)
+        cls.module_specs = {spec.id: spec for spec in catalog.specs}
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -40,9 +49,10 @@ class ArchitectureTests(unittest.TestCase):
         self.addCleanup(store.close)
         return store
 
-    def window(self, *names, store=None):
+    def window(self, *names, store=None, plugin_dir=None):
         store = store or self.store()
-        window = TimeTipWindow(store, feature_specs=tuple(MODULES[name] for name in names))
+        specs = tuple(self.module_specs[name] for name in names) if plugin_dir is None else None
+        window = TimeTipWindow(store, feature_specs=specs, plugin_dir=plugin_dir)
         self.assertEqual(window.module_feedback.text(), "")
 
         def close():
@@ -55,7 +65,7 @@ class ArchitectureTests(unittest.TestCase):
         return window
 
     def test_empty_host_has_only_dashboard_and_settings(self):
-        window = self.window()
+        window = self.window(plugin_dir=self.root / "plugin")
         self.assertEqual(tuple(window.modules.entries), ("dashboard", "settings"))
         self.assertEqual(window.tiles, {})
         self.assertTrue(window.day_label.isHidden())
@@ -63,10 +73,15 @@ class ArchitectureTests(unittest.TestCase):
         self.assertEqual({p.name for p in self.root.joinpath("database").iterdir()}, {"time_tip.sqlite3"})
 
     def test_all_features_start_and_time_is_independent_of_pomodoro(self):
-        window = self.window(*MODULES)
+        window = self.window(plugin_dir=self.plugin_dir)
         self.assertTrue(all(entry.enabled for entry in window.modules.entries.values()))
         self.assertEqual({p.stem for p in (self.root / "database").glob("*.sqlite3")},
-                         {"time_tip", *MODULES})
+                         {"time_tip", *self.module_specs})
+        self.assertIn("jm_manga", window.module_checks)
+        for name in self.module_specs:
+            self.assertIn(f"{name}.zip", sys.modules[f"app.modules.{name}"].__file__)
+        from app.modules.anime_reminders.presentation.covers import load_cover
+        self.assertFalse(load_cover().isNull())
         self.assertIn("clock", window.tiles)
         self.assertIn("salary", window.tiles)
         self.assertIn("focus", window.tiles)
@@ -137,8 +152,8 @@ class ArchitectureTests(unittest.TestCase):
         db.close()
         original = old.read_bytes()
         store = self.store()
-        for name in MODULES:
-            store.register(name, MODULES[name].storage)
+        for name, spec in self.module_specs.items():
+            store.register(name, spec.storage)
         self.assertEqual(store.get("theme"), "dark")
         self.assertEqual(store.read_json("widgets", {})["clock"], {"visible": False})
         self.assertEqual(store.read_json("module_states", {}), {"time": False, "pomodoro": True})
@@ -152,13 +167,13 @@ class ArchitectureTests(unittest.TestCase):
         time_data.write_json("countdowns", [])
         store.close()
         second = self.store()
-        second.register("time", MODULES["time"].storage)
+        second.register("time", self.module_specs["time"].storage)
         self.assertEqual(second.for_module("time").read_json("countdowns", None), [])
         self.assertEqual(old.read_bytes(), original)
 
     def test_backup_round_trip_keeps_scopes_and_referenced_assets(self):
         store = self.store()
-        for spec in MODULES.values():
+        for spec in self.module_specs.values():
             store.register(spec.id, spec.storage)
         memo_store = store.for_module("memos")
         memo_store.write_json("memos", [{"id": "m", "text": "exported"}])
@@ -169,7 +184,7 @@ class ArchitectureTests(unittest.TestCase):
         output = self.root / "backup.zip"
         store.export_data(str(output))
         copy = self.store(self.root / "restored")
-        for spec in MODULES.values():
+        for spec in self.module_specs.values():
             copy.register(spec.id, spec.storage)
         copy.import_data(str(output))
         restored = copy.for_module("anime_reminders").read_json("anime", [])
@@ -182,6 +197,63 @@ class ArchitectureTests(unittest.TestCase):
         copy.import_data(str(legacy))
         self.assertEqual(copy.for_module("time").read_json("salary", {})["monthly"], 789)
         self.assertEqual(copy.for_module("memos").read_json("memos", None), [])
+
+    def test_settings_loads_discovered_plugin_only_when_enabled(self):
+        directory = self.root / "plugin"
+        directory.mkdir()
+        self.write_probe(directory / "arbitrary-filename.zip")
+        store = self.store()
+        window = self.window(store=store, plugin_dir=directory)
+        self.assertEqual(set(window.modules.entries), {"dashboard", "settings", "probe"})
+        self.assertFalse(window.module_checks["probe"].isChecked())
+        self.assertNotIn("app.modules.probe", sys.modules)
+        self.assertFalse((self.root / "database/probe.sqlite3").exists())
+
+        window.module_checks["probe"].setChecked(True)
+        self.assertTrue(window.modules.is_enabled("probe"))
+        self.assertTrue(store.read_json("module_states", {})["probe"])
+        self.assertTrue((self.root / "database/probe.sqlite3").is_file())
+
+        window.module_checks["probe"].setChecked(False)
+        self.assertFalse(window.modules.is_enabled("probe"))
+        self.assertFalse(store.read_json("module_states", {})["probe"])
+        restarted = self.window(store=store, plugin_dir=directory)
+        self.assertFalse(restarted.module_checks["probe"].isChecked())
+
+    def test_discovery_reports_bad_and_duplicate_archives(self):
+        directory = self.root / "plugin"
+        directory.mkdir()
+        self.write_probe(directory / "a.zip")
+        self.write_probe(directory / "b.zip")
+        (directory / "broken.zip").write_bytes(b"invalid archive")
+        self.write_probe(directory / "other.zip", module_id="other")
+        window = self.window(plugin_dir=directory)
+        self.assertEqual(set(window.modules.entries), {"dashboard", "settings", "other"})
+        self.assertTrue(any("broken.zip" in error for error in window.plugin_errors))
+        self.assertTrue(any("a.zip" in error and "b.zip" in error for error in window.plugin_errors))
+
+    def test_runtime_directory_is_next_to_executable_not_current_directory(self):
+        executable = self.root / "portable/TimeTip.exe"
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "executable", str(executable)):
+            self.assertEqual(runtime_plugin_dir(), executable.parent / "plugin")
+
+    @staticmethod
+    def write_probe(path, module_id="probe"):
+        manifest = {
+            "format": 1, "id": module_id, "title": "Probe", "factory": "page:Probe",
+            "api_version": 1, "default_enabled": False,
+        }
+        with ZipFile(path, "w") as archive:
+            archive.writestr("module.json", json.dumps(manifest))
+            archive.writestr(f"{module_id}/__init__.py", "")
+            archive.writestr(f"{module_id}/page.py", """
+from PyQt6.QtWidgets import QLabel
+from app.time_tip.presentation.module_runtime import FeatureModule
+
+class Probe(FeatureModule):
+    def create_page(self):
+        return QLabel("probe")
+""")
 
 
 class UpdateTransportTests(unittest.TestCase):

@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QFrame, QGr
 from app.modules.anime_reminders.business.anime import LOCAL_CATEGORIES, anime_days_text, normalize_tags
 from app.modules.anime_reminders.business.anime_organization import assigned_groups
 from app.modules.anime_reminders.data.anime_files import VIDEO_EXTENSIONS
-from app.modules.anime_reminders.presentation.anime_dialog import DEFAULT_ANIME_COVER
+from .covers import load_cover
 
 
 from app.time_tip.presentation.chrome import make_app_icon
@@ -168,9 +168,7 @@ class AnimeCard(QFrame):
 
     @staticmethod
     def _cover_pixmap(source: str) -> QPixmap:
-        default = DEFAULT_ANIME_COVER
-        path = Path(source) if source and Path(source).is_file() else default
-        pixmap = QPixmap(str(path)) if path.is_file() else make_app_icon().pixmap(84, 116)
+        pixmap = load_cover(source)
         if pixmap.isNull():
             pixmap = make_app_icon().pixmap(84, 116)
         pixmap = pixmap.scaled(84, 116, Qt.AspectRatioMode.KeepAspectRatioByExpanding,

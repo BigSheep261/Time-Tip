@@ -1,16 +1,15 @@
 """Anime list, organization and editing; legacy page adapter."""
 from __future__ import annotations
 
-from pathlib import Path
 import uuid
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QTimeEdit, QVBoxLayout, QWidget
 
 from ..business.anime import anime_for_date, episode_label, normalize_tags, validate_anime
 from app.modules.anime_reminders.business.anime_organization import anime_activity_order, anime_groups, assigned_groups, assign_groups
-from .anime_dialog import AnimeDialog, DEFAULT_ANIME_COVER
+from .anime_dialog import AnimeDialog
+from .covers import load_cover
 from app.modules.anime_reminders.presentation.anime_organization import AnimeGroupsDialog
 from app.modules.anime_reminders.presentation.anime_upload import AnimeUploadDialog
 from app.modules.anime_reminders.presentation.anime_widgets import AnimeCard, AnimeFolderDialog
@@ -53,9 +52,9 @@ class AnimeModule(PageFeature):
     def render_tile(self, key, tile, now):
         today = anime_for_date(self.anime, now.date())
         cover = next((a.get("cover") for a in today if a.get("cover")), next((a.get("cover") for a in self.anime if a.get("cover")), ""))
-        default_cover = DEFAULT_ANIME_COVER
-        cover_path = Path(cover) if cover and Path(cover).is_file() else default_cover
-        pixmap = QPixmap(str(cover_path)) if cover_path.is_file() else make_app_icon().pixmap(96, 96)
+        pixmap = load_cover(cover)
+        if pixmap.isNull():
+            pixmap = make_app_icon().pixmap(96, 96)
         tile.value_label.setPixmap(pixmap.scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         tile.value_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         tile.hint_label.setText("、".join(a["title"] for a in today) if today else "今天没有番剧更新")

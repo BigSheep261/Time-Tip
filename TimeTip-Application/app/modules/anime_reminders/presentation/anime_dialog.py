@@ -29,7 +29,7 @@ from app.modules.anime_reminders.business.anime import CATEGORIES, LOCAL_CATEGOR
 from app.modules.anime_reminders.business.anime_organization import anime_groups, assigned_groups, group_name
 
 
-DEFAULT_ANIME_COVER = Path(__file__).resolve().parents[4] / "assets" / "anime-default-cover.png"
+from .covers import load_cover
 
 
 class CoverCropCanvas(QWidget):
@@ -394,9 +394,9 @@ class AnimeDialog(QDialog):
                 self._render_cover()
 
     def _render_cover(self):
-        source = Path(self.cover) if self.cover and Path(self.cover).is_file() else DEFAULT_ANIME_COVER
-        if source.is_file():
-            pixmap = QPixmap(str(source)).scaled(
+        source = load_cover(self.cover)
+        if not source.isNull():
+            pixmap = source.scaled(
                 self.cover_label.size(),
                 Qt.AspectRatioMode.KeepAspectRatioByExpanding,
                 Qt.TransformationMode.SmoothTransformation,

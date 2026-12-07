@@ -11,8 +11,8 @@ assets = project / "assets"
 analysis = Analysis(
     [str(project / "timetip.py")],
     pathex=[str(project)],
-    datas=[(str(assets / name), "assets") for name in ("timetip.png", "anime-default-cover.png")],
-    hiddenimports=collect_submodules("app.modules") + collect_submodules("jmcomic") + ["fitz", "pyzipper"],
+    datas=[(str(assets / "timetip.png"), "assets")],
+    hiddenimports=collect_submodules("jmcomic") + ["fitz", "pyzipper"],
     noarchive=False,
 )
 

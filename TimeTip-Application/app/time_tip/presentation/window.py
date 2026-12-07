@@ -21,12 +21,14 @@ from .widgets import DashboardTile, ResizeHandle, WidgetGrid
 
 
 class TimeTipWindow(SettingsPageMixin, QMainWindow):
-    def __init__(self, store: Store | None = None, *, feature_specs=None) -> None:
+    def __init__(self, store: Store | None = None, *, feature_specs=None, plugin_dir=None) -> None:
         super().__init__()
         self.store = store or Store()
         self.services = TimeTipServices(self.store)
         self.services.check_database()
-        self._feature_specs = discover_modules() if feature_specs is None else tuple(feature_specs)
+        catalog = discover_modules(plugin_dir) if feature_specs is None else None
+        self._feature_specs = catalog.specs if catalog is not None else tuple(feature_specs)
+        self.plugin_errors = catalog.errors if catalog is not None else ()
         self._tile_owners = {}
         self._modules_ready = False
         # Apply the persisted theme before constructing widgets so every child starts

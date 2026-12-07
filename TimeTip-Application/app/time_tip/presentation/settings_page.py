@@ -149,6 +149,10 @@ class SettingsPageMixin:
         self.module_feedback = QLabel("", objectName="cardHint")
         self.module_feedback.setWordWrap(True)
         module_layout.addWidget(self.module_feedback)
+        if self.plugin_errors:
+            errors = QLabel("\n".join(self.plugin_errors), objectName="cardHint")
+            errors.setWordWrap(True)
+            module_layout.addWidget(errors)
         layout.addWidget(module_card)
         theme_card = Card()
         theme_layout = QVBoxLayout(theme_card)

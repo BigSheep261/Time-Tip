@@ -96,6 +96,15 @@ internal static class TimeTipSetup
                     MoveEntry(Path.Combine(incoming, name), current);
                     installed.Add(name);
                 }
+                const string plugin = "plugin";
+                string pluginDestination = Path.Combine(installRoot, plugin);
+                string pluginSource = Path.Combine(incoming, plugin);
+                if (!Directory.Exists(pluginDestination) && !File.Exists(pluginDestination) &&
+                    Directory.Exists(pluginSource))
+                {
+                    MoveEntry(pluginSource, pluginDestination);
+                    installed.Add(plugin);
+                }
             }
             catch (Exception installError)
             {

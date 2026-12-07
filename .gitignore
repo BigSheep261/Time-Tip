@@ -8,8 +8,11 @@ __pycache__/
 .venv/
 venv/
 
-TimeTip-Application/build/
+TimeTip-Application/build/*
+!TimeTip-Application/build/package_plugins.py
+!TimeTip-Application/build/build_plugins.bat
 TimeTip-Application/dist/
+TimeTip-Application/plugin/
 TimeTip-Application/*.exe
 TimeTip-Application/*.log
 
