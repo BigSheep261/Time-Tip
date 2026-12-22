@@ -2,3 +2,6 @@
 /build/.work/
 /backend_web/node_modules/
 /service_core/__pycache__/
+/ProgramData/
+**/.env
+**/__pycache__/

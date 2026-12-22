@@ -49,6 +49,7 @@ copy_files:
   IfErrors extract_failed
   SetOutPath "$INSTDIR"
   CreateDirectory "$INSTDIR\ProgramData\database"
+  CreateDirectory "$INSTDIR\ProgramData\users"
   CreateDirectory "$INSTDIR\ProgramData\packages\manual"
   CreateDirectory "$INSTDIR\ProgramData\logs"
   ExecWait '"$INSTDIR\service_core\TimeTipCore.exe" --init-config' $0

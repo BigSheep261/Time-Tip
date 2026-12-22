@@ -9,6 +9,7 @@ load_dotenv(ROOT / "backend_web" / ".env", override=True)
 INSTALL_ROOT = Path(os.getenv("INSTALL_ROOT", ROOT)).resolve()
 DATA_ROOT = Path(os.getenv("DATA_DIR", INSTALL_ROOT / "ProgramData")).resolve()
 DB_PATH = Path(os.getenv("DB_PATH", DATA_ROOT / "database" / "service.sqlite3")).resolve()
+USER_ROOT = DATA_ROOT / "users"
 PACKAGE_ROOT = Path(os.getenv("PACKAGE_DIR", DATA_ROOT / "packages")).resolve()
 MANUAL_PACKAGE_DIR = PACKAGE_ROOT / "manual"
 LOG_DIR = Path(os.getenv("LOG_DIR", DATA_ROOT / "logs")).resolve()

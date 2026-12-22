@@ -15,3 +15,5 @@ service_backend\build\build_installer.bat
 在目标 Windows x64 机器上双击 `Time-Tip-Service-Setup.exe`，并允许管理员权限。安装器默认安装到 `C:\Time-Tip-BackEnd`，包含核心、Python 运行时和网页文件。安装完成后，自动启动的 `TimeTipService` 同时启动核心和网页，目标机器无需预装 Python、Node.js 或 pnpm。
 
 默认网页端口为 `8788`，核心端口为 `8787`。首次安装的登录信息保存在安装目录的 `ProgramData\config\initial-login.txt`。升级和卸载保留现有 `.env` 文件以及 `ProgramData` 中的数据库和客户端安装包。
+
+普通用户账号、表情包和共享记录也保存在 `ProgramData`。上线前请配置 HTTPS 入口，详见[客户端接口与数据存储](../README.md)。

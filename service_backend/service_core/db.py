@@ -7,6 +7,32 @@ from .config import DB_PATH
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, version TEXT NOT NULL, filename TEXT NOT NULL, source TEXT NOT NULL, path TEXT NOT NULL, os TEXT NOT NULL DEFAULT 'windows', arch TEXT NOT NULL DEFAULT 'x64', release_notes TEXT DEFAULT '', created_at TEXT NOT NULL, is_latest INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS download_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, package_id INTEGER, client_version TEXT, client_ip TEXT, success INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, FOREIGN KEY(package_id) REFERENCES packages(id));
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_expiry ON user_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS emoji_libraries (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    version INTEGER NOT NULL CHECK(version > 0),
+    snapshot TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS emoji_shares (
+    code_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    snapshot TEXT NOT NULL,
+    category_ids TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS share_expiry ON emoji_shares(expires_at);
+CREATE INDEX IF NOT EXISTS share_snapshot ON emoji_shares(user_id, snapshot);
 """
 def utc_now(): return datetime.now(timezone.utc).isoformat()
 @contextmanager

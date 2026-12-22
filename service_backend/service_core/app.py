@@ -4,6 +4,7 @@ from flask_cors import CORS
 from werkzeug.utils import secure_filename
 from .config import CORE_HOST, CORE_PORT, MANUAL_PACKAGE_DIR, CLIENT_OS, CLIENT_ARCH
 from .auth import login_ok, issue_token, require_auth
+from .client_api import client_api
 from .db import init_db, list_packages, latest_package, add_package, log_download, stats, set_latest, delete_package, package_exists
 import re
 
@@ -11,6 +12,7 @@ VERSION_RE = re.compile(r'^V\d+\.\d+\.\d+$')
 from .web_process import start_web
 
 app = Flask(__name__)
+app.register_blueprint(client_api)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 @app.get('/api/health')
