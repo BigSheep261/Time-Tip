@@ -29,7 +29,7 @@ class EmojiCategorySelectionDialog(QDialog):
             item = QListWidgetItem(f"{category['name']}（{counts[category['id']]} 张）")
             item.setData(Qt.ItemDataRole.UserRole, category["id"])
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Checked)
+            item.setCheckState(Qt.CheckState.Unchecked if action == "共享" else Qt.CheckState.Checked)
             self.category_list.addItem(item)
         layout.addWidget(self.category_list, 1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)

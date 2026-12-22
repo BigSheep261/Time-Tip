@@ -21,6 +21,7 @@ from app.time_tip.presentation.widgets import Card
 from app.modules.emojis.data.emoji_transfer import export_emoji_package, read_emoji_package
 from app.modules.emojis.data.emoji_images import emoji_fingerprint
 from app.modules.emojis.presentation.emoji_dialog import EmojiCategorySelectionDialog
+from .cloud_dialog import open_cloud
 
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
@@ -113,6 +114,9 @@ class EmojiModule(PageFeature):
         self.delete_emoji_category_button.clicked.connect(self._delete_emoji_category)
         category_buttons.addWidget(self.delete_emoji_category_button)
         side_layout.addLayout(category_buttons)
+        self.cloud_button = QPushButton("同步与共享", objectName="secondaryButton")
+        self.cloud_button.clicked.connect(lambda: open_cloud(self))
+        side_layout.addWidget(self.cloud_button)
         content.addWidget(side)
 
         card = Card()

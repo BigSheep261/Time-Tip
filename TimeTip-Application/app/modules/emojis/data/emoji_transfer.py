@@ -32,9 +32,17 @@ def export_emoji_package(path: str, categories: list[dict], emojis: list[dict], 
             archive.write(source, "emojis/" + relative)
 
 
-def read_emoji_package(path: str) -> tuple[list[dict], list[dict], dict[str, bytes]]:
+def read_emoji_package(path: str, *, online=False) -> tuple[list[dict], list[dict], dict[str, bytes]]:
     with zipfile.ZipFile(Path(path)) as archive:
+        if online:
+            items = archive.infolist()
+            if (len(items) > 20001 or len(set(archive.namelist())) != len(items)
+                    or sum(item.file_size for item in items) > 512 * 1024 * 1024
+                    or any(item.file_size > 64 * 1024 * 1024 or item.flag_bits & 1 for item in items)):
+                raise ValueError("云端压缩包超出安全限制，或包含重复、加密文件。")
         try:
+            if online and archive.getinfo("manifest.json").file_size > 8 * 1024 * 1024:
+                raise ValueError("云端表情包清单过大。")
             payload = json.loads(archive.read("manifest.json").decode("utf-8"))
         except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as error:
             raise ValueError("表情包导入包缺少有效的 manifest.json。") from error
@@ -57,6 +65,7 @@ def read_emoji_package(path: str) -> tuple[list[dict], list[dict], dict[str, byt
         assets = {}
         valid_emojis = []
         names = set(archive.namelist())
+        record_ids = set()
         for record in emojis:
             if not isinstance(record, dict):
                 raise ValueError("表情包图片记录格式不正确。")
@@ -68,6 +77,9 @@ def read_emoji_package(path: str) -> tuple[list[dict], list[dict], dict[str, byt
                     category_id not in category_ids or relative.suffix.lower() not in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"} or
                     archive_name not in names):
                 raise ValueError("表情包图片记录或资源文件无效。")
+            if online and (record_id in record_ids or relative.as_posix() in assets):
+                raise ValueError("云端表情包存在重复的图片 ID 或路径。")
+            record_ids.add(record_id)
             valid_emojis.append({"id": record_id, "path": relative.as_posix(), "category_id": category_id})
             assets[relative.as_posix()] = archive.read(archive_name)
         return valid_categories, valid_emojis, assets

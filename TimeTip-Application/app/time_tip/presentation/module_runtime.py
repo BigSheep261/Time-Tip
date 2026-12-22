@@ -53,6 +53,10 @@ class ModuleContext:
     def navigate(self):
         return self._manager.navigate(self.module_id)
 
+    @property
+    def account(self):
+        return self._manager.host.services.account
+
     def show_settings(self, widget):
         self._manager.host.show_module_settings(widget)
 

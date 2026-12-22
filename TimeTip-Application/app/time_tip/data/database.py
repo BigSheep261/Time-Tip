@@ -100,6 +100,14 @@ class ModuleData:
     def write_json(self, key, value):
         self.set(key, json.dumps(value, ensure_ascii=False))
 
+    def write_json_batch(self, values):
+        """Commit related collections and their synchronization state together."""
+        rows = {}
+        for key, value in values.items():
+            rows.setdefault(self._table_for(key), {})[key] = json.dumps(value, ensure_ascii=False)
+        with self._database.connection:
+            self._database.write_rows(self._database.connection, rows)
+
     def asset_root(self, name: str) -> Path:
         if name not in self._schema.assets:
             raise KeyError(f"资源目录未在当前模块中声明：{name}")

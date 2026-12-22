@@ -228,7 +228,7 @@ class TimeTipWindow(SettingsPageMixin, QMainWindow):
         for spec in sorted((*core, *self._feature_specs), key=lambda spec: spec.order):
             self.modules.register(spec)
         side_layout.addStretch()
-        hint = QLabel(f"私人效率工具 {DISPLAY_VERSION}\n数据仅保存在本机")
+        hint = QLabel(f"私人效率工具 {DISPLAY_VERSION}\n数据默认保存在本机")
         hint.setObjectName("sideHint")
         side_layout.addWidget(hint)
         sidebar_scroll.setWidget(sidebar_content)

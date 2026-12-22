@@ -14,7 +14,7 @@ from .legacy import legacy_rows
 
 HOST = "time_tip"
 HOST_SCHEMA = StorageSchema(settings=("widgets", "window_geometry", "theme",
-                                      "update_auto_check", "module_states"))
+                                      "update_auto_check", "module_states", "cloud_address"))
 
 
 class Store:

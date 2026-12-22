@@ -2,7 +2,7 @@
 from app.time_tip.data.database import StorageSchema
 
 SCHEMA = StorageSchema(
-    settings=(),
+    settings=("cloud_sync",),
     collections=('emojis', 'emoji_categories'),
     assets=('emojis',),
 )

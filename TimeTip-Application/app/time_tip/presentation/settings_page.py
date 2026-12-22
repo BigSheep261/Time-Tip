@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QProgressBar, QVBoxLayout, QWidget
 
 from app.time_tip.presentation.layout import WIDGET_SIZES
+from app.time_tip.presentation.account import AccountCard
 from app.time_tip.presentation.widgets import Card
 from app.time_tip.business import startup
 from app.time_tip.business.updater import Updater
@@ -50,6 +51,7 @@ class SettingsPageMixin:
             return
         try:
             self.store.import_data(path)
+            self.services.account.logout()
             self._load_settings()
             self.modules.reload_data()
             module_errors = self.modules.reload_preferences()
@@ -131,7 +133,9 @@ class SettingsPageMixin:
         layout = QVBoxLayout(page)
         layout.setContentsMargins(8, 14, 8, 8)
         layout.setSpacing(16)
-        self._page_header(layout, "设置", "管理你的时间、工资计算方式与概览布局。所有设置仅保存在本机。")
+        self._page_header(layout, "设置", "管理账号、功能模块与本机偏好。")
+        self.account_card = AccountCard(self.services.account)
+        layout.addWidget(self.account_card)
         date_card = Card()
         date_row = QHBoxLayout(date_card)
         date_row.setContentsMargins(20, 14, 20, 14)
